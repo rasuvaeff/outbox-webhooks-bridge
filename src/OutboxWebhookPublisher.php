@@ -7,6 +7,7 @@ namespace Rasuvaeff\OutboxWebhooksBridge;
 use Rasuvaeff\Outbox\OutboxMessage;
 use Rasuvaeff\Outbox\PublisherInterface;
 use Rasuvaeff\Outbox\PublishException;
+use Rasuvaeff\Webhooks\WebhookDelivery;
 use Rasuvaeff\Webhooks\WebhookDeliveryStatus;
 use Rasuvaeff\Webhooks\WebhookDeliveryStorage;
 use Rasuvaeff\Webhooks\WebhookDispatcher;
@@ -17,6 +18,13 @@ use Rasuvaeff\Webhooks\WebhookEvent;
  * a {@see WebhookEvent} and dispatching it to every matching endpoint from the
  * {@see WebhookEndpointProvider}. Each dispatch result is persisted via
  * {@see WebhookDeliveryStorage}.
+ *
+ * The publisher owns the delivery record: it creates one per endpoint and per
+ * call, hands it to the dispatcher for the attempt, and stores what comes
+ * back. A delivery that did not come back `Delivered` is a failed one here,
+ * whatever status the dispatcher left on it — the retry lives in the outbox,
+ * so a record still `Pending` would only wait for a webhook worker that is
+ * not part of this pipeline. It is stored as `Failed`.
  *
  * If any endpoint delivery fails the method throws {@see PublishException} so
  * the outbox {@see \Rasuvaeff\Outbox\Processor} can retry later. Because
@@ -61,12 +69,20 @@ final readonly class OutboxWebhookPublisher implements PublisherInterface
 
         foreach ($endpoints as $endpoint) {
             try {
-                $delivery = $this->dispatcher->dispatch(event: $event, endpoint: $endpoint);
-                $this->deliveryStorage->save(delivery: $delivery);
+                $delivery = $this->dispatcher->dispatch(
+                    event: $event,
+                    endpoint: $endpoint,
+                    delivery: WebhookDelivery::create(event: $event, endpoint: $endpoint),
+                );
 
-                if ($delivery->getStatus() === WebhookDeliveryStatus::Failed) {
-                    $failures[] = $this->describeFailure($endpoint->getUrl(), $delivery->getLastError() ?? 'unknown error');
+                if ($delivery->getStatus() === WebhookDeliveryStatus::Delivered) {
+                    $this->deliveryStorage->save(delivery: $delivery);
+
+                    continue;
                 }
+
+                $this->deliveryStorage->save(delivery: $delivery->withStatus(WebhookDeliveryStatus::Failed));
+                $failures[] = $this->describeFailure($endpoint->getUrl(), $delivery->getLastError() ?? 'unknown error');
             } catch (\Throwable $e) {
                 $failures[] = $this->describeFailure($endpoint->getUrl(), $e->getMessage());
             }

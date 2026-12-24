@@ -26,15 +26,15 @@ final class FakeWebhookDispatcher implements WebhookDispatcher
     }
 
     #[\Override]
-    public function dispatch(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
+    public function dispatch(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
     {
         $this->dispatchCount++;
 
         if ($this->dispatchCallback !== null) {
-            return ($this->dispatchCallback)($event, $endpoint);
+            return ($this->dispatchCallback)($event, $endpoint, $delivery);
         }
 
-        return WebhookDelivery::create(event: $event, endpoint: $endpoint)
+        return $delivery
             ->withStatus(\Rasuvaeff\Webhooks\WebhookDeliveryStatus::Delivered);
     }
 

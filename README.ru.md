@@ -8,7 +8,7 @@
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
 [English version](README.md)
 
-Связывает `yii3-outbox` и `yii3-webhooks` для надёжной доставки webhook-ов с
+Связывает `rasuvaeff/outbox` и `rasuvaeff/webhooks` для надёжной доставки webhook-ов с
 семантикой at-least-once. Каждое outbox-сообщение преобразуется в
 `WebhookEvent` и отправляется на настроенные эндпоинты через инжектируемый
 `WebhookDispatcher`.
@@ -18,16 +18,8 @@
 ## Требования
 
 - PHP 8.3–8.6
-- `rasuvaeff/yii3-outbox` ^1.0
-- `rasuvaeff/yii3-webhooks` ^1.0 || ^2.0 || ^3.0 — предпочитайте 3.x: 2.x
-  принёс length-prefixed формат подписи и SSRF-защищённый `WebhookEndpoint`
-  (креды в URL и приватные/loopback-хосты отвергаются, кроме случая
-  `allowPrivateNetwork: true`), а 3.x защищает захваченные доставки от
-  worker-а, у которого истёк lease. Bridge потребляет один и тот же API на всех
-  линиях; 2.x лишь отвергает URL, которые раньше принимались — на конструкции,
-  в вашем собственном конфигурационном коде, а 3.x не меняет ничего из того,
-  что вызывает bridge (он сохраняет новые, незахваченные доставки).
-- Реализация `WebhookDispatcher` (например, PSR-18-адаптер в вашем приложении)
+- `rasuvaeff/outbox` ^0.1
+- `rasuvaeff/webhooks` ^0.1
 - Реализация `WebhookDeliveryStorage` (например, `yii3-webhooks-db`)
 
 ## Установка
@@ -117,7 +109,7 @@ $processor = new Processor(
 );
 ```
 
-Скоуп доходит до `claim()` хранилища, так что чужое сообщение даже не видно.
+Скоуп доходит до `claimReady()` хранилища, так что чужое сообщение даже не видно.
 Ещё две линии обороны — на случай, когда нельзя положиться на то, что скоуп
 не разойдётся с картой эндпоинтов:
 
@@ -156,11 +148,18 @@ final readonly class OwnedTypesPublisher implements PublisherInterface
 
 | Ситуация | Результат |
 |---|---|
-| Эндпоинт возвращает `Delivered` | Доставка сохранена; сообщение помечено как опубликованное |
-| Эндпоинт возвращает `Failed` | Доставка сохранена; бросается `PublishException` → outbox делает retry |
+| Dispatcher вернул `Delivered` | Доставка сохранена; сообщение помечено как опубликованное |
+| Dispatcher вернул что угодно, кроме `Delivered` | Доставка сохранена как `Failed`; бросается `PublishException` → outbox делает retry |
 | Dispatcher бросает исключение | Бросается `PublishException` → outbox делает retry |
 | Для типа нет эндпоинтов | Тихий успех (ноль доставок, сообщение опубликовано) — см. [Общий outbox](#общий-outbox-с-другими-потребителями) |
 | Несколько эндпоинтов, один упал | Все получили отправку; бросается `PublishException` → retry по всем |
+
+Запись о доставке принадлежит publisher-у. Для каждого эндпоинта и каждого
+вызова он создаёт `WebhookDelivery`, передаёт её в
+`WebhookDispatcher::dispatch()` на попытку и сохраняет то, что вернулось.
+Dispatcher, написанный для воркера webhooks, оставляет неудачную попытку в
+`Pending`, чтобы её повторил этот воркер; здесь повторяет outbox, поэтому такая
+доставка проваливает сообщение и сохраняется как `Failed`.
 
 ### Retry — всё-или-ничего по эндпоинтам
 
@@ -187,7 +186,7 @@ retry — включая описанный выше «всё-или-ничег�
 
 Получатели обязаны строить идемпотентность на этом id. Он едет в заголовке
 `X-Webhook-Id`, если ваш dispatcher подписывает через `HmacSha256Signer` из
-`yii3-webhooks`; с другим dispatcher-ом убедитесь, что id как-то передаётся,
+`rasuvaeff/webhooks`; с другим dispatcher-ом убедитесь, что id как-то передаётся,
 иначе получателям не по чему дедуплицировать.
 
 Ещё две детали контракта:
@@ -197,7 +196,7 @@ retry — включая описанный выше «всё-или-ничег�
   момента, когда событие произошло, — это верно, но на забитой очереди outbox
   совершенно здоровая доставка будет выглядеть просроченной. Для задержки
   доставки используйте транспортный timestamp.
-- **Retry живёт в outbox, а не в `yii3-webhooks`.** `WebhookRetryPolicy` из того
+- **Retry живёт в outbox, а не в `rasuvaeff/webhooks`.** `WebhookRetryPolicy` из того
   пакета здесь не используется; единственный цикл повторов — `RetryPolicy`
   процессора. Настроить оба — значит получить два расписания на одно событие.
 
@@ -223,13 +222,13 @@ final readonly class DbWebhookEndpointProvider implements WebhookEndpointProvide
 
 ## Безопасность
 
-- Секреты никогда не хранятся в `WebhookDelivery` (это часть `yii3-webhooks`).
-- Используйте `HmacSha256Signer` (из `yii3-webhooks`) как signer вашего
+- Секреты никогда не хранятся в `WebhookDelivery` (это часть `rasuvaeff/webhooks`).
+- Используйте `HmacSha256Signer` (из `rasuvaeff/webhooks`) как signer вашего
   `WebhookDispatcher` для аутентификации исходящих запросов.
 - Получатели должны проверять подпись через `WebhookVerifier` и использовать
   `ReplayGuard` для защиты от повторного использования nonce.
 - URL эндпоинта маскируется перед тем, как попасть в сообщение
-  `PublishException`. `Processor` из `yii3-outbox` пишет это сообщение в лог
+  `PublishException`. `Processor` из `rasuvaeff/outbox` пишет это сообщение в лог
   как есть, поэтому эндпоинт с токеном в query-строке (`?access_token=…`) или
   в userinfo (`https://user:pass@…`) иначе оказался бы во всех приёмниках
   логов приложения. Схема, хост, порт, путь и ключи query сохраняются —

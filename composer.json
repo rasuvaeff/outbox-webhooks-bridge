@@ -1,10 +1,9 @@
 {
     "name": "rasuvaeff/outbox-webhooks-bridge",
-    "description": "Bridge between yii3-outbox and yii3-webhooks for durable at-least-once webhook delivery",
+    "description": "Bridge between rasuvaeff/outbox and rasuvaeff/webhooks for durable at-least-once webhook delivery",
     "license": "BSD-3-Clause",
     "type": "library",
     "keywords": [
-        "yii3",
         "outbox",
         "webhooks",
         "bridge",
@@ -39,6 +38,28 @@
         "testo/testo": "^0.10.25",
         "vimeo/psalm": "^7.0"
     },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../outbox",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "rasuvaeff/outbox": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../webhooks",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "rasuvaeff/webhooks": "0.1.0"
+                }
+            }
+        }
+    ],
     "autoload": {
         "psr-4": {
             "Rasuvaeff\\OutboxWebhooksBridge\\": "src/"
@@ -103,27 +124,5 @@
         "test": "testo --suite=Unit",
         "test:coverage": "testo --suite=Unit --coverage --coverage-clover=build/coverage.xml",
         "test:coverage:ci": "testo --suite=Unit --coverage-clover=build/coverage.xml"
-    },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "../outbox",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "rasuvaeff/outbox": "0.1.0"
-                }
-            }
-        },
-        {
-            "type": "path",
-            "url": "../webhooks",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "rasuvaeff/webhooks": "0.1.0"
-                }
-            }
-        }
-    ]
+    }
 }

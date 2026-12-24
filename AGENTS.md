@@ -4,7 +4,7 @@ Guidance for AI agents working on this package. Read before changing code.
 
 ## What this is
 
-`rasuvaeff/outbox-webhooks-bridge` bridges `yii3-outbox` and `yii3-webhooks`
+`rasuvaeff/outbox-webhooks-bridge` bridges `rasuvaeff/outbox` and `rasuvaeff/webhooks`
 to deliver durable at-least-once webhook notifications. It converts each
 `OutboxMessage` into a `WebhookEvent` and dispatches it to configured endpoints
 via an injected `WebhookDispatcher`. Namespace:
@@ -29,7 +29,12 @@ implementation (PSR-18-based or custom).
    fails, `OutboxWebhookPublisher::publish()` throws `PublishException` so the
    outbox `Processor` can retry the whole message. Receivers must be
    idempotent (use the event id for dedup). Never silently swallow failures.
-4. **Preserve the public contract.** Update README + tests with any API change.
+4. **Only `Delivered` is a success.** The publisher creates the delivery
+   record, the dispatcher records the attempt on it. A record that comes back
+   `Pending` — what a dispatcher written for a webhook worker returns after a
+   failed attempt — fails the message and is stored as `Failed`: nothing in
+   this pipeline would ever retry a `Pending` row.
+5. **Preserve the public contract.** Update README + tests with any API change.
 
 ## Commands
 

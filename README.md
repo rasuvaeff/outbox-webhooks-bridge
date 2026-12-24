@@ -8,23 +8,15 @@
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
 [Русская версия](README.ru.md)
 
-Bridges `yii3-outbox` and `yii3-webhooks` for durable at-least-once webhook delivery. Each outbox message is converted to a `WebhookEvent` and dispatched to configured endpoints via an injected `WebhookDispatcher`.
+Bridges `rasuvaeff/outbox` and `rasuvaeff/webhooks` for durable at-least-once webhook delivery. Each outbox message is converted to a `WebhookEvent` and dispatched to configured endpoints via an injected `WebhookDispatcher`.
 
 > Using an AI coding assistant? [llms.txt](llms.txt) has a compact API reference designed for LLMs.
 
 ## Requirements
 
 - PHP 8.3–8.6
-- `rasuvaeff/yii3-outbox` ^1.0
-- `rasuvaeff/yii3-webhooks` ^1.0 || ^2.0 || ^3.0 — prefer 3.x: 2.x brought the
-  length-prefixed signature format and the SSRF-hardened `WebhookEndpoint`
-  (credentials in the URL, private/loopback hosts rejected unless
-  `allowPrivateNetwork: true`), and 3.x fences claimed deliveries against a
-  worker whose lease overran. The bridge consumes the same API on every line;
-  2.x only rejects endpoint URLs it used to accept, at construction time in
-  your own configuration code, and 3.x changes nothing the bridge calls (it
-  saves new, unclaimed deliveries).
-- A `WebhookDispatcher` implementation (e.g. a PSR-18-based adapter in your app)
+- `rasuvaeff/outbox` ^0.1
+- `rasuvaeff/webhooks` ^0.1
 - A `WebhookDeliveryStorage` implementation (e.g. `yii3-webhooks-db`)
 
 ## Installation
@@ -114,7 +106,7 @@ $processor = new Processor(
 );
 ```
 
-The scope reaches the storage's `claim()`, so a foreign message is never even
+The scope reaches the storage's `claimReady()`, so a foreign message is never even
 seen. Two further lines of defence, for when the scope cannot be trusted to
 stay in step with the endpoint map:
 
@@ -153,11 +145,18 @@ final readonly class OwnedTypesPublisher implements PublisherInterface
 
 | Situation | Result |
 |---|---|
-| Endpoint returns `Delivered` | Delivery saved; message marked published |
-| Endpoint returns `Failed` | Delivery saved; `PublishException` thrown → outbox retries |
+| Dispatcher returns `Delivered` | Delivery saved; message marked published |
+| Dispatcher returns anything but `Delivered` | Delivery saved as `Failed`; `PublishException` thrown → outbox retries |
 | Dispatcher throws | `PublishException` thrown → outbox retries |
 | No endpoints for type | Silent success (zero deliveries, message published) — see [Sharing an outbox](#sharing-an-outbox-with-other-consumers) |
 | Multiple endpoints, one fails | All dispatched; `PublishException` thrown → all retried |
+
+The publisher owns the delivery record. For every endpoint and every call it
+creates a `WebhookDelivery`, passes it to `WebhookDispatcher::dispatch()` for
+the attempt and stores what comes back. A dispatcher written for a webhook
+worker leaves a failed attempt `Pending`, for that worker to retry; here the
+retry is the outbox's, so such a delivery fails the message and is stored as
+`Failed`.
 
 ### Retry is all-or-nothing across endpoints
 
@@ -183,7 +182,7 @@ including the all-or-nothing retry above — the same id is sent again, which is
 what makes receiver-side deduplication possible at all.
 
 Receivers must key idempotency on that id. It travels in the `X-Webhook-Id`
-header when your dispatcher signs with `HmacSha256Signer` from `yii3-webhooks`;
+header when your dispatcher signs with `HmacSha256Signer` from `rasuvaeff/webhooks`;
 with a different dispatcher, make sure the id is transmitted somehow, or
 receivers have nothing to deduplicate on.
 
@@ -194,7 +193,7 @@ Two further contract details worth knowing:
   when the event happened, which is correct — but on a backlogged outbox a
   perfectly healthy delivery can look overdue. Use the transport timestamp if
   you want delivery latency.
-- **Retry lives in the outbox, not in `yii3-webhooks`.** `WebhookRetryPolicy`
+- **Retry lives in the outbox, not in `rasuvaeff/webhooks`.** `WebhookRetryPolicy`
   from that package is not used here; `Processor`'s `RetryPolicy` is the only
   retry loop. Configuring both means two schedules for the same event.
 
@@ -220,8 +219,8 @@ final readonly class DbWebhookEndpointProvider implements WebhookEndpointProvide
 
 ## Security
 
-- Secrets are never stored in `WebhookDelivery` (comes from `yii3-webhooks`).
-- Use `HmacSha256Signer` (from `yii3-webhooks`) as your `WebhookDispatcher`'s
+- Secrets are never stored in `WebhookDelivery` (comes from `rasuvaeff/webhooks`).
+- Use `HmacSha256Signer` (from `rasuvaeff/webhooks`) as your `WebhookDispatcher`'s
   signer to authenticate outbound requests.
 - Receivers should validate the signature via `WebhookVerifier` and use
   `ReplayGuard` against nonce replay.

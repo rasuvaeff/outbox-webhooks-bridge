@@ -1,6 +1,6 @@
 # rasuvaeff/outbox-webhooks-bridge
 
-Bridges yii3-outbox and yii3-webhooks for durable at-least-once webhook delivery.
+Bridges rasuvaeff/outbox and rasuvaeff/webhooks for durable at-least-once webhook delivery.
 
 ## Install
 
@@ -10,11 +10,16 @@ composer require rasuvaeff/outbox-webhooks-bridge
 
 ## Rules
 
-- `OutboxWebhookPublisher` implements `PublisherInterface` from `yii3-outbox`.
+- `OutboxWebhookPublisher` implements `PublisherInterface` from `rasuvaeff/outbox`.
 - Each `OutboxMessage` is converted to `WebhookEvent` (id/type/payload/createdAt mapped 1:1).
 - Endpoints are resolved per message type via `WebhookEndpointProvider`.
-- Dispatcher failure or `Failed` delivery status → `PublishException` → outbox retries.
-- No endpoints for a type → silent success (zero deliveries). An unscoped `Processor` claims every type, so on a storage shared with other consumers this acknowledges their messages too: build it with `types: $endpointProvider->configuredTypes()` (core ^1.7); a dedicated storage or a guarding publisher that throws `PublishException` for foreign types are the fallbacks.
+- The publisher creates the `WebhookDelivery` and passes it to
+  `WebhookDispatcher::dispatch($event, $endpoint, $delivery)`; it stores what
+  comes back.
+- Dispatcher throws, or returns anything but `Delivered` (a `Pending` delivery
+  with an error included) → the record is stored as `Failed`,
+  `PublishException` → outbox retries.
+- No endpoints for a type → silent success (zero deliveries). An unscoped `Processor` claims every type, so on a storage shared with other consumers this acknowledges their messages too: build it with `types: $endpointProvider->configuredTypes()` (core ^0.1); a dedicated storage or a guarding publisher that throws `PublishException` for foreign types are the fallbacks.
 - `ConfigWebhookEndpointProvider::configuredTypes(): list<string>` — the types with at least one endpoint; empty lists are excluded.
 - Fanout is all-or-nothing: any failure throws; receivers must be idempotent on event id.
 - Endpoint URLs are masked in `PublishException` messages (query values, userinfo password and fragment become `***`); the outbox `Processor` logs those messages verbatim.

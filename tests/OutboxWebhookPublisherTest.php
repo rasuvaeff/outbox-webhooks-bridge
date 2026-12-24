@@ -36,8 +36,8 @@ final class OutboxWebhookPublisherTest
     public function succeedsWhenDispatcherReturnsDeliveredDelivery(): void
     {
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withStatus(WebhookDeliveryStatus::Delivered),
         );
 
@@ -71,8 +71,8 @@ final class OutboxWebhookPublisherTest
     public function throwsPublishExceptionWhenDeliveryStatusIsFailed(): void
     {
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
 
@@ -116,8 +116,8 @@ final class OutboxWebhookPublisherTest
     public function includesUnknownErrorInMessageWhenLastErrorIsNull(): void
     {
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
 
@@ -139,8 +139,8 @@ final class OutboxWebhookPublisherTest
     public function includesActualLastErrorInMessageWhenSet(): void
     {
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withAttempt(new DateTimeImmutable(), 'HTTP 503 Service Unavailable')
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
@@ -163,8 +163,8 @@ final class OutboxWebhookPublisherTest
     public function savesDeliveryBeforeThrowingOnFailedStatus(): void
     {
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
 
@@ -188,8 +188,8 @@ final class OutboxWebhookPublisherTest
         $ep2 = new WebhookEndpoint(url: 'https://b.example.com/hook', secret: 'secret-b');
 
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withStatus(WebhookDeliveryStatus::Delivered),
         );
 
@@ -211,10 +211,10 @@ final class OutboxWebhookPublisherTest
     {
         $capturedEvent = null;
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            function (WebhookEvent $event, WebhookEndpoint $endpoint) use (&$capturedEvent): WebhookDelivery {
+            function (WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery) use (&$capturedEvent): WebhookDelivery {
                 $capturedEvent = $event;
 
-                return WebhookDelivery::create(event: $event, endpoint: $endpoint)
+                return $delivery
                     ->withStatus(WebhookDeliveryStatus::Delivered);
             },
         );
@@ -240,8 +240,8 @@ final class OutboxWebhookPublisherTest
         $endpoint = new WebhookEndpoint(url: 'https://hooks.example.com/e?access_token=s3cret-token', secret: 'secret');
 
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withAttempt(new DateTimeImmutable(), 'HTTP 500')
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
@@ -298,8 +298,8 @@ final class OutboxWebhookPublisherTest
         $endpoint = new WebhookEndpoint(url: $url, secret: 'secret');
 
         $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
-            static fn(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
-                => WebhookDelivery::create(event: $event, endpoint: $endpoint)
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery
                     ->withAttempt(new DateTimeImmutable(), 'cURL error 7: Failed to connect for ' . $url)
                     ->withStatus(WebhookDeliveryStatus::Failed),
         );
@@ -345,6 +345,77 @@ final class OutboxWebhookPublisherTest
                 ->contains('cURL error 6: Could not resolve host')
                 ->contains('hooks.example.com');
         }
+    }
+
+    /**
+     * The record of a delivery is the publisher's: the dispatcher gets a fresh
+     * pending one for exactly this event and endpoint, and what is stored is
+     * that same record with the attempt the dispatcher wrote on it.
+     */
+    public function handsTheDispatcherAFreshDeliveryAndStoresThatRecord(): void
+    {
+        $received = [];
+        $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
+            static function (WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery) use (&$received): WebhookDelivery {
+                $received[] = $delivery;
+
+                return $delivery
+                    ->withAttempt(new \DateTimeImmutable('2026-06-11 12:00:05'))
+                    ->withStatus(WebhookDeliveryStatus::Delivered);
+            },
+        );
+        $publisher = new OutboxWebhookPublisher(
+            dispatcher: $dispatcher,
+            endpointProvider: new ConfigWebhookEndpointProvider(map: ['order.created' => [$this->endpoint]]),
+            deliveryStorage: $this->storage,
+        );
+        $message = $this->makeMessage(type: 'order.created');
+
+        $publisher->publish($message);
+
+        Assert::count($received, 1);
+        Assert::same($received[0]->getEventId(), $message->getId());
+        Assert::same($received[0]->getEventType(), 'order.created');
+        Assert::same($received[0]->getEndpointUrl(), 'https://example.com/hooks');
+        Assert::same($received[0]->getStatus(), WebhookDeliveryStatus::Pending);
+        Assert::same($received[0]->getAttempts(), 0);
+        $stored = $this->storage->getById($received[0]->getId());
+        Assert::same($stored?->getStatus(), WebhookDeliveryStatus::Delivered);
+        Assert::same($stored?->getAttempts(), 1);
+    }
+
+    /**
+     * A dispatcher written for a webhook worker leaves a failed attempt
+     * `Pending` for that worker to retry. Here the retry is the outbox's, so
+     * anything short of `Delivered` fails the message, and the record is
+     * closed as `Failed` rather than left for a worker that does not exist.
+     */
+    public function aDeliveryLeftPendingByTheDispatcherFailsTheMessage(): void
+    {
+        $dispatcher = (new FakeWebhookDispatcher())->whenDispatch(
+            static fn(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
+                => $delivery->withAttempt(new \DateTimeImmutable('2026-06-11 12:00:05'), 'HTTP 503'),
+        );
+        $publisher = new OutboxWebhookPublisher(
+            dispatcher: $dispatcher,
+            endpointProvider: new ConfigWebhookEndpointProvider(map: ['order.created' => [$this->endpoint]]),
+            deliveryStorage: $this->storage,
+        );
+
+        $thrown = null;
+
+        try {
+            $publisher->publish($this->makeMessage(type: 'order.created'));
+        } catch (PublishException $e) {
+            $thrown = $e;
+        }
+
+        Assert::same($thrown?->getMessage(), 'Webhook delivery failed for 1 endpoint(s): https://example.com/hooks: HTTP 503');
+        Assert::same($this->storage->findPending(), []);
+        $stored = iterator_to_array($this->storage);
+        Assert::count($stored, 1);
+        Assert::same(array_values($stored)[0]->getStatus(), WebhookDeliveryStatus::Failed);
+        Assert::same(array_values($stored)[0]->getLastError(), 'HTTP 503');
     }
 
     private function makeMessage(string $type): OutboxMessage

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-use DateTimeImmutable;
 use Rasuvaeff\Outbox\OutboxMessage;
 use Rasuvaeff\OutboxWebhooksBridge\ConfigWebhookEndpointProvider;
 use Rasuvaeff\OutboxWebhooksBridge\OutboxWebhookPublisher;
@@ -17,11 +16,11 @@ use Rasuvaeff\Webhooks\WebhookEvent;
 
 // Stub dispatcher that records calls and marks everything Delivered.
 $dispatcher = new class implements WebhookDispatcher {
-    public function dispatch(WebhookEvent $event, WebhookEndpoint $endpoint): WebhookDelivery
+    public function dispatch(WebhookEvent $event, WebhookEndpoint $endpoint, WebhookDelivery $delivery): WebhookDelivery
     {
         printf("  -> dispatching %s to %s%s", $event->getType(), $endpoint->getUrl(), PHP_EOL);
 
-        return WebhookDelivery::create(event: $event, endpoint: $endpoint)
+        return $delivery
             ->withStatus(WebhookDeliveryStatus::Delivered);
     }
 };

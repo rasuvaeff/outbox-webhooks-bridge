@@ -1,0 +1,32 @@
+# Upgrade guide
+
+## From rasuvaeff/yii3-outbox-webhooks-bridge 1.x
+
+```bash
+composer remove rasuvaeff/yii3-outbox-webhooks-bridge rasuvaeff/yii3-outbox rasuvaeff/yii3-webhooks
+composer require rasuvaeff/outbox-webhooks-bridge:^0.1
+```
+
+The new cores cannot be installed beside the old ones, so take the storages in
+the same step: `rasuvaeff/yii3-outbox-db:^3.0`, `rasuvaeff/yii3-webhooks-db:^5.0`.
+
+| Before | Now |
+|---|---|
+| `Rasuvaeff\Yii3OutboxWebhooksBridge\…` | `Rasuvaeff\OutboxWebhooksBridge\…` |
+| `Rasuvaeff\Yii3Outbox\…`, `Rasuvaeff\Yii3Webhooks\…` | `Rasuvaeff\Outbox\…`, `Rasuvaeff\Webhooks\…` |
+| `dispatch(WebhookEvent $event, WebhookEndpoint $endpoint)` creates the delivery | `dispatch($event, $endpoint, WebhookDelivery $delivery)` records the attempt on the delivery it is given and returns it |
+
+### Your dispatcher
+
+Stop calling `WebhookDelivery::create()` inside `dispatch()`. Return the passed
+delivery `->withAttempt($now)->withStatus(WebhookDeliveryStatus::Delivered)` on
+success and `->withAttempt($now, $error)` on failure. Signing changed in the
+webhooks core as well (the signer returns the request headers); see its
+UPGRADE.md.
+
+### Behaviour to review
+
+A delivery returned without the `Delivered` status now fails the outbox message
+whatever status it carries, and is stored as `Failed`. Before, only an explicit
+`Failed` did; a dispatcher that left the delivery `Pending` after an HTTP error
+had its message acknowledged.

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Rasuvaeff\OutboxWebhooksBridge\Tests;
 
+use Rasuvaeff\OutboxWebhooksBridge\UrlMasker;
 use Rasuvaeff\PropertyTesting\ArbitraryInterface;
 use Rasuvaeff\PropertyTesting\Classify;
 use Rasuvaeff\PropertyTesting\Gen;
 use Rasuvaeff\PropertyTesting\Property;
-use Rasuvaeff\OutboxWebhooksBridge\UrlMasker;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
