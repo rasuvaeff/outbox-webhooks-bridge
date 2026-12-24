@@ -1,0 +1,51 @@
+# rasuvaeff/outbox-webhooks-bridge
+
+Bridges yii3-outbox and yii3-webhooks for durable at-least-once webhook delivery.
+
+## Install
+
+```bash
+composer require rasuvaeff/outbox-webhooks-bridge
+```
+
+## Rules
+
+- `OutboxWebhookPublisher` implements `PublisherInterface` from `yii3-outbox`.
+- Each `OutboxMessage` is converted to `WebhookEvent` (id/type/payload/createdAt mapped 1:1).
+- Endpoints are resolved per message type via `WebhookEndpointProvider`.
+- Dispatcher failure or `Failed` delivery status → `PublishException` → outbox retries.
+- No endpoints for a type → silent success (zero deliveries). An unscoped `Processor` claims every type, so on a storage shared with other consumers this acknowledges their messages too: build it with `types: $endpointProvider->configuredTypes()` (core ^1.7); a dedicated storage or a guarding publisher that throws `PublishException` for foreign types are the fallbacks.
+- `ConfigWebhookEndpointProvider::configuredTypes(): list<string>` — the types with at least one endpoint; empty lists are excluded.
+- Fanout is all-or-nothing: any failure throws; receivers must be idempotent on event id.
+- Endpoint URLs are masked in `PublishException` messages (query values, userinfo password and fragment become `***`); the outbox `Processor` logs those messages verbatim.
+- The upstream error appended to that message (`getLastError()`, or what the dispatcher threw) is scrubbed of every secret the endpoint URL carries, in both percent-encoded and decoded spellings — a PSR-18 client puts the full request URI into it, so masking the endpoint alone would leak the credential anyway.
+- `UrlMasker` is public API (`@api`) for applications rendering `webhook_deliveries` rows — `endpoint_url` and `last_error` carry the same secrets as the log messages:
+  `UrlMasker::mask(url): string` (userinfo password, query values and fragment → `***`; scheme/host/port/path/query keys survive) and
+  `UrlMasker::scrub(text, url): string` (the masked URL replaces the URL inside the text, then every secret it carries is removed wherever it occurs, percent-encoded or not). Pure static functions; use them instead of a local copy.
+- No DI config provided — app wires `OutboxWebhookPublisher` to `Processor`.
+
+## API
+
+```php
+use Rasuvaeff\OutboxWebhooksBridge\ConfigWebhookEndpointProvider;
+use Rasuvaeff\OutboxWebhooksBridge\OutboxWebhookPublisher;
+use Rasuvaeff\Webhooks\WebhookEndpoint;
+
+// Static endpoint config
+$endpointProvider = new ConfigWebhookEndpointProvider(map: [
+    'order.created' => [new WebhookEndpoint(url: 'https://example.com/hook', secret: 'secret')],
+]);
+$endpointProvider->configuredTypes(); // ['order.created'] — pass as Processor(types: ...)
+
+// Publisher (inject your WebhookDispatcher + WebhookDeliveryStorage)
+$publisher = new OutboxWebhookPublisher(
+    dispatcher: $dispatcher,
+    endpointProvider: $endpointProvider,
+    deliveryStorage: $deliveryStorage,
+);
+
+// Custom endpoint provider
+class DbEndpointProvider implements WebhookEndpointProvider {
+    public function getEndpointsForType(string $type): array { /* DB lookup */ }
+}
+```
