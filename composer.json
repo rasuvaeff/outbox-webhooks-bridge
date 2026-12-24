@@ -38,28 +38,6 @@
         "testo/testo": "^0.10.25",
         "vimeo/psalm": "^7.0"
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "../outbox",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "rasuvaeff/outbox": "0.1.0"
-                }
-            }
-        },
-        {
-            "type": "path",
-            "url": "../webhooks",
-            "options": {
-                "symlink": false,
-                "versions": {
-                    "rasuvaeff/webhooks": "0.1.0"
-                }
-            }
-        }
-    ],
     "autoload": {
         "psr-4": {
             "Rasuvaeff\\OutboxWebhooksBridge\\": "src/"
@@ -93,6 +71,9 @@
     "extra": {
         "branch-alias": {
             "dev-master": "0.1.x-dev"
+        },
+        "skills": {
+            "source": "resources/skills"
         }
     },
     "scripts": {

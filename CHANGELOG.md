@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-24
 
-Version 0.1.0: `rasuvaeff/yii3-outbox-webhooks-bridge` 1.2.2 under a new name, on the neutral cores. See UPGRADE.md.
+`rasuvaeff/yii3-outbox-webhooks-bridge` 1.2.2 under a new name, on the neutral cores. See UPGRADE.md.
 
 - **Breaking:** package `rasuvaeff/outbox-webhooks-bridge`, namespace `Rasuvaeff\OutboxWebhooksBridge`; requires `rasuvaeff/outbox` ^0.1 and `rasuvaeff/webhooks` ^0.1.
 - **Breaking:** the publisher creates the `WebhookDelivery` and passes it to `WebhookDispatcher::dispatch()`, as the new webhooks core requires.
