@@ -58,12 +58,25 @@ final readonly class OutboxWebhookPublisher implements PublisherInterface
             return;
         }
 
-        $event = new WebhookEvent(
-            id: $message->getId(),
-            type: $message->getType(),
-            payload: $message->getPayload(),
-            occurredAt: $message->getCreatedAt(),
-        );
+        try {
+            $event = new WebhookEvent(
+                id: $message->getId(),
+                type: $message->getType(),
+                payload: $message->getPayload(),
+                occurredAt: $message->getCreatedAt(),
+            );
+        } catch (\InvalidArgumentException $e) {
+            // The outbox takes any non-empty id, a webhook event does not. No
+            // retry changes an id, so the failure is terminal; and anything but
+            // a PublishException would read as a bug to the Processor and abort
+            // the batch. The id itself stays out of the message: it may hold a
+            // line break, and the Processor logs this text.
+            throw PublishException::terminal(
+                message: 'Outbox message cannot be sent as a webhook event: ' . $e->getMessage(),
+                outboxMessage: $message,
+                previous: $e,
+            );
+        }
 
         $failures = [];
 

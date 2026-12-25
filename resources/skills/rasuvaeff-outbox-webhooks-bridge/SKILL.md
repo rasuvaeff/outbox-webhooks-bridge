@@ -71,5 +71,9 @@ $publisher = new OutboxWebhookPublisher(
 
 Implement `WebhookEndpointProvider` to load endpoints from a database instead:
 `getEndpointsForType()` and `configuredTypes()` — the types that have at least
-one endpoint, which is what `Processor(types: ...)` takes. If that list is
-empty, skip the pass: an empty `types:` makes the processor claim every type.
+one endpoint, which is what `Processor(types: ...)` takes. An empty
+list claims nothing; leaving `types:` out claims every type.
+
+The outbox message id becomes the webhook event id: 1–255 printable ASCII
+characters, no space at either end. A message whose id does not fit fails at
+once and requeueing cannot fix it.

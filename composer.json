@@ -22,8 +22,8 @@
     },
     "require": {
         "php": "8.3 - 8.6",
-        "rasuvaeff/outbox": "^0.1",
-        "rasuvaeff/webhooks": "^0.1"
+        "rasuvaeff/outbox": "^1.0",
+        "rasuvaeff/webhooks": "^1.0"
     },
     "require-dev": {
         "ergebnis/composer-normalize": "^2.51",
