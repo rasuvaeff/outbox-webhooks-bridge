@@ -92,9 +92,8 @@ the publisher acknowledges them with zero deliveries. Nothing logs it and no
 alert fires.
 
 Scope the processor to the types the publisher owns. With
-`ConfigWebhookEndpointProvider` that is one call — `configuredTypes()` lists
-every type that has at least one endpoint — and with a provider of your own
-it is the list you would give the provider anyway:
+any `WebhookEndpointProvider` that is one call — `configuredTypes()` lists
+every type that has at least one endpoint:
 
 ```php
 $processor = new Processor(
@@ -212,10 +211,24 @@ final readonly class DbWebhookEndpointProvider implements WebhookEndpointProvide
 
     public function getEndpointsForType(string $type): array
     {
-        // load from DB...
+        // SELECT url, secret FROM webhook_endpoints WHERE event_type = ? AND active
+    }
+
+    public function configuredTypes(): array
+    {
+        // SELECT DISTINCT event_type FROM webhook_endpoints WHERE active
     }
 }
 ```
+
+`configuredTypes()` is the list of message types that have at least one
+endpoint. Pass it to the `Processor` as `types:` — see
+[Sharing an outbox](#sharing-an-outbox-with-other-consumers). The processor
+reads it once, at construction: a long-running worker picks up a newly
+registered event type on its next restart, so build the processor per pass
+when the set of types changes at runtime. When the list is empty there is
+nothing to deliver — skip the pass rather than hand the processor an empty
+`types:`, which means "every type".
 
 ## Security
 

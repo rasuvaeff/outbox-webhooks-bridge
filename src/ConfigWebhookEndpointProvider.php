@@ -29,12 +29,9 @@ final readonly class ConfigWebhookEndpointProvider implements WebhookEndpointPro
     }
 
     /**
-     * The message types that have at least one endpoint — what a `Processor`
-     * over a shared storage should be scoped to, so it never claims a message
-     * this publisher would acknowledge with zero deliveries.
-     *
-     * @return list<string>
+     * The keys of the map whose list of endpoints is not empty.
      */
+    #[\Override]
     public function configuredTypes(): array
     {
         $types = [];

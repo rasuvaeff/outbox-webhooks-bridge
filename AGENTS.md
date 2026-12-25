@@ -12,7 +12,8 @@ via an injected `WebhookDispatcher`. Namespace:
 
 Public API:
 - `WebhookEndpointProvider` — interface: returns `list<WebhookEndpoint>` for a
-  message type
+  message type, and `configuredTypes()` — the types that have an endpoint, the
+  scope a `Processor` must be given
 - `ConfigWebhookEndpointProvider` — array-backed implementation for static config
 - `OutboxWebhookPublisher` — implements `PublisherInterface`; the bridge core
 

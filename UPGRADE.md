@@ -1,5 +1,24 @@
 # Upgrade guide
 
+## 0.1 → 0.2
+
+`WebhookEndpointProvider` has a second method, `configuredTypes(): array` — the
+message types that have at least one endpoint. `ConfigWebhookEndpointProvider`
+already had it; an implementation of your own has to add it:
+
+```php
+public function configuredTypes(): array
+{
+    // SELECT DISTINCT event_type FROM webhook_endpoints WHERE active
+}
+```
+
+Then give the list to the processor, if you were not scoping it yet:
+`new Processor(..., types: $endpointProvider->configuredTypes())`. When the
+list can be empty, skip the pass instead: `types: []` means "every type".
+
+Nothing else changed.
+
 ## From rasuvaeff/yii3-outbox-webhooks-bridge 1.x
 
 ```bash

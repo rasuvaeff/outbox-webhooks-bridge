@@ -94,10 +94,9 @@ $result = $processor->process();
 паблишер подтверждает их с нулём доставок. Ничего не логируется, ни один
 алерт не срабатывает.
 
-Ограничьте процессор типами, которыми владеет паблишер. С
-`ConfigWebhookEndpointProvider` это один вызов — `configuredTypes()`
-перечисляет каждый тип, у которого есть хотя бы один эндпоинт, — а со своим
-провайдером это тот же список, который вы и так ему отдаёте:
+Ограничьте процессор типами, которыми владеет паблишер. С любым
+`WebhookEndpointProvider` это один вызов — `configuredTypes()`
+перечисляет каждый тип, у которого есть хотя бы один эндпоинт:
 
 ```php
 $processor = new Processor(
@@ -215,10 +214,23 @@ final readonly class DbWebhookEndpointProvider implements WebhookEndpointProvide
 
     public function getEndpointsForType(string $type): array
     {
-        // load from DB...
+        // SELECT url, secret FROM webhook_endpoints WHERE event_type = ? AND active
+    }
+
+    public function configuredTypes(): array
+    {
+        // SELECT DISTINCT event_type FROM webhook_endpoints WHERE active
     }
 }
 ```
+
+`configuredTypes()` — список типов сообщений, у которых есть хотя бы один
+эндпоинт. Передайте его в `Processor` как `types:` — см.
+[общий outbox](#общий-outbox-с-другими-потребителями). Процессор читает список
+один раз, при создании: долгоживущий воркер увидит новый тип события только
+после перезапуска, поэтому создавайте процессор на каждый проход, если набор
+типов меняется на ходу. Когда список пуст, доставлять нечего: пропустите
+проход, а не передавайте процессору пустой `types:` — он означает «все типы».
 
 ## Безопасность
 
