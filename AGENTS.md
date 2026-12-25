@@ -72,7 +72,7 @@ make release-check
   building the event can throw. That is turned into a **terminal**
   `PublishException`: a raw `InvalidArgumentException` reads as a bug to the
   `Processor`, which rethrows it and aborts the batch — one bad id would stop
-  every message behind it, on every pass. The id is not put into the message:
+  every message behind it, on every pass until its attempts run out. The id is not put into the message:
   it may hold a line break and the `Processor` logs that text.
   `InvalidEventIdTest` runs this through a real `Processor`.
 - No endpoints for a type → silent success (zero deliveries, message marked

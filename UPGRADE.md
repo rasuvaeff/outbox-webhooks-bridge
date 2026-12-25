@@ -2,15 +2,19 @@
 
 ## 0.2 → 0.3
 
-Both cores are now 1.0. Raise the storages in the same update, whichever you
-use:
+Both cores are now 1.0. The storages released before them require the 0.x
+cores, so everything has to move in one command. With the PDO storages:
 
 ```bash
-composer require rasuvaeff/outbox-webhooks-bridge:^0.3 rasuvaeff/outbox:^1.0 rasuvaeff/webhooks:^1.0
-# plain PDO
-composer require rasuvaeff/outbox-pdo:^0.2 rasuvaeff/webhooks-pdo:^0.2
-# Yii
-composer require rasuvaeff/yii3-outbox-db:^4.0 rasuvaeff/yii3-webhooks-db:^6.0
+composer require -W rasuvaeff/outbox-webhooks-bridge:^0.3 rasuvaeff/outbox:^1.0 rasuvaeff/webhooks:^1.0 \
+    rasuvaeff/outbox-pdo:^0.2 rasuvaeff/webhooks-pdo:^0.2
+```
+
+With the Yii storages:
+
+```bash
+composer require -W rasuvaeff/outbox-webhooks-bridge:^0.3 rasuvaeff/outbox:^1.0 rasuvaeff/webhooks:^1.0 \
+    rasuvaeff/yii3-outbox-db:^4.0 rasuvaeff/yii3-webhooks-db:^6.0
 ```
 
 The classes of this package did not change. Two things behave differently:
