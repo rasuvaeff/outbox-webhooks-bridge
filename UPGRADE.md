@@ -1,5 +1,31 @@
 # Upgrade guide
 
+## 0.2 → 0.3
+
+Both cores are now 1.0. The storages released before them require the 0.x
+cores, so everything has to move in one command. With the PDO storages:
+
+```bash
+composer require -W rasuvaeff/outbox-webhooks-bridge:^0.3 rasuvaeff/outbox:^1.0 rasuvaeff/webhooks:^1.0 \
+    rasuvaeff/outbox-pdo:^0.2 rasuvaeff/webhooks-pdo:^0.2
+```
+
+With the Yii storages:
+
+```bash
+composer require -W rasuvaeff/outbox-webhooks-bridge:^0.3 rasuvaeff/outbox:^1.0 rasuvaeff/webhooks:^1.0 \
+    rasuvaeff/yii3-outbox-db:^4.0 rasuvaeff/yii3-webhooks-db:^6.0
+```
+
+The classes of this package did not change. Two things behave differently:
+
+- **`Processor(types: [])` claims nothing.** If you skip the pass when
+  `configuredTypes()` is empty, you can drop that check.
+- **A message whose id cannot be a webhook event id fails at once.** An event
+  id is 1 to 255 printable ASCII characters with no space at either end. Look
+  for such ids among pending messages before upgrading; record those events
+  again under a valid id.
+
 ## 0.1 → 0.2
 
 `WebhookEndpointProvider` has a second method, `configuredTypes(): array` — the

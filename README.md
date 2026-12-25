@@ -15,8 +15,8 @@ Bridges `rasuvaeff/outbox` and `rasuvaeff/webhooks` for durable at-least-once we
 ## Requirements
 
 - PHP 8.3–8.6
-- `rasuvaeff/outbox` ^0.1
-- `rasuvaeff/webhooks` ^0.1
+- `rasuvaeff/outbox` ^1.0
+- `rasuvaeff/webhooks` ^1.0
 - A `WebhookDeliveryStorage` implementation (e.g. `yii3-webhooks-db`)
 
 ## Installation
@@ -110,8 +110,8 @@ seen. Two further lines of defence, for when the scope cannot be trusted to
 stay in step with the endpoint map:
 
 - **A dedicated storage.** Give webhook-bound messages their own table
-  (`yii3-outbox-db` takes the name through `OutboxTableName`) and run this
-  `Processor` on that storage only.
+  (`outbox-pdo` takes the name as a constructor argument, `yii3-outbox-db`
+  through `OutboxTableName`) and run this `Processor` on that storage only.
 - **A guarding publisher.** Wrap `OutboxWebhookPublisher` in a
   `PublisherInterface` that throws `PublishException` for any type outside an
   allow-list. Such a message is retried and eventually marked `Failed` rather
@@ -145,10 +145,11 @@ final readonly class OwnedTypesPublisher implements PublisherInterface
 | Situation | Result |
 |---|---|
 | Dispatcher returns `Delivered` | Delivery saved; message marked published |
-| Dispatcher returns anything but `Delivered` | Delivery saved as `Failed`; `PublishException` thrown → outbox retries |
+| Dispatcher returns anything but `Delivered`, `Failed` included | Delivery saved as `Failed`; `PublishException` thrown → outbox retries |
 | Dispatcher throws | `PublishException` thrown → outbox retries |
 | No endpoints for type | Silent success (zero deliveries, message published) — see [Sharing an outbox](#sharing-an-outbox-with-other-consumers) |
 | Multiple endpoints, one fails | All dispatched; `PublishException` thrown → all retried |
+| The message id cannot be a webhook event id | Nothing dispatched, no delivery record; a terminal `PublishException` → the message is `Failed` at once — see [Message ids](#message-ids) |
 
 The publisher owns the delivery record. For every endpoint and every call it
 creates a `WebhookDelivery`, passes it to `WebhookDispatcher::dispatch()` for
@@ -156,6 +157,20 @@ the attempt and stores what comes back. A dispatcher written for a webhook
 worker leaves a failed attempt `Pending`, for that worker to retry; here the
 retry is the outbox's, so such a delivery fails the message and is stored as
 `Failed`.
+
+### Message ids
+
+The outbox message id becomes the webhook event id. The outbox takes any
+non-empty string; a webhook event takes 1 to 255 printable ASCII characters
+with no space at either end, because the id travels in an HTTP header and is
+signed. Ids from the default generator, UUIDs, ULIDs and ids like
+`order.created:42` all fit.
+
+A message whose id does not fit is marked `Failed` on its first attempt and the
+rest of the batch goes on. Requeueing it does not help: the id is what is
+wrong. Record the event again under a valid id. With `StandardWebhooksSigner`
+an id must not contain a `.` either; the signer refuses it, and the message is
+retried until its attempts run out.
 
 ### Retry is all-or-nothing across endpoints
 
@@ -226,9 +241,9 @@ endpoint. Pass it to the `Processor` as `types:` — see
 [Sharing an outbox](#sharing-an-outbox-with-other-consumers). The processor
 reads it once, at construction: a long-running worker picks up a newly
 registered event type on its next restart, so build the processor per pass
-when the set of types changes at runtime. When the list is empty there is
-nothing to deliver — skip the pass rather than hand the processor an empty
-`types:`, which means "every type".
+when the set of types changes at runtime. An empty list claims nothing: the
+messages stay `Pending` until a processor is built with a list that names their
+type. Leaving `types:` out is different — that claims every type.
 
 ## Security
 

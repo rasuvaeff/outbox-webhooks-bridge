@@ -68,6 +68,13 @@ make release-check
 ## Invariants & gotchas
 
 - `OutboxMessage.id` → `WebhookEvent.id` (used for dedup on the receiver side).
+  The outbox takes any non-empty id, `WebhookEvent` does not (webhooks 1.0), so
+  building the event can throw. That is turned into a **terminal**
+  `PublishException`: a raw `InvalidArgumentException` reads as a bug to the
+  `Processor`, which rethrows it and aborts the batch — one bad id would stop
+  every message behind it, on every pass until its attempts run out. The id is not put into the message:
+  it may hold a line break and the `Processor` logs that text.
+  `InvalidEventIdTest` runs this through a real `Processor`.
 - No endpoints for a type → silent success (zero deliveries, message marked
   published by the outbox `Processor`).
 - Failed delivery status or dispatcher exception → `PublishException`; failed

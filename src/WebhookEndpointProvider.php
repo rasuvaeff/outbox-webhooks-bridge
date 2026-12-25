@@ -29,8 +29,8 @@ interface WebhookEndpointProvider
      * message is published; the reverse — an endpoint for a type that is not
      * listed — must not happen, or that type is never delivered.
      *
-     * An empty list means nothing is served. Do not pass an empty list on as
-     * `Processor(types: [])`: there it means "every type".
+     * An empty list means nothing is served, and `Processor(types: [])` reads
+     * it the same way: it claims nothing.
      *
      * @return list<string>
      */
