@@ -69,5 +69,7 @@ $publisher = new OutboxWebhookPublisher(
 );
 ```
 
-Implement `WebhookEndpointProvider::getEndpointsForType()` to load endpoints
-from a database instead.
+Implement `WebhookEndpointProvider` to load endpoints from a database instead:
+`getEndpointsForType()` and `configuredTypes()` — the types that have at least
+one endpoint, which is what `Processor(types: ...)` takes. If that list is
+empty, skip the pass: an empty `types:` makes the processor claim every type.
